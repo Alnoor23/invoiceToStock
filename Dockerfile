@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build stage: install everything, build the web app and bundle the API ----
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 # Copy manifests first so dependency installation is cached until they change.
@@ -18,7 +18,7 @@ COPY apps/web apps/web
 RUN npm run build
 
 # ---- Runtime stage: production dependencies and build output only ----
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 
