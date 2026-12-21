@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invoice to Stock social preview</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+  .canvas { width: 1280px; height: 640px; }
+  .copy { position: absolute; left: 80px; top: 104px; width: 640px; }
+  .brand svg { width: 84px; height: 84px; }
+  .wordmark { font-size: 128px; }
+  .lede { margin-top: 34px; font-size: 32px; max-width: 580px; }
+  .note { margin-top: 28px; font-size: 24px; }
+  .invoice { left: 790px; top: 60px; width: 400px; height: 566px; transform: rotate(-3deg); }
+  .tag { left: 1032px; top: 150px; width: 196px; height: 166px; padding: 20px 20px 16px 54px; transform: rotate(2deg); }
+  .tag .number { font-size: 86px; }
+  .tag .unit { margin-top: 7px; font-size: 22px; }
+  .tag .what { margin-top: 5px; font-size: 16px; }
+  .seal { left: 770px; top: 440px; white-space: nowrap; padding: 16px 26px 16px 16px; transform: rotate(-1deg); }
+  .seal .check { width: 54px; height: 54px; font-size: 38px; }
+  .seal .title { font-size: 33px; }
+  .seal .sub { margin-top: 4px; font-size: 17px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="copy">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1f4e9c"/><path d="M14 18h26l10 10v22H14z" fill="#ffd23f"/><path d="M20 40h24M20 46h14" stroke="#2a2200" stroke-width="4" stroke-linecap="round"/><circle cx="23" cy="26" r="3" fill="#1f4e9c"/></svg>
+      <div class="wordmark">Invoice to Stock</div>
+    </div>
+    <p class="lede">Photograph a supplier invoice. The app checks the numbers against the invoice’s own QR code, then updates your stock.</p>
+    <p class="note">Free and open source. Try the live demo, or run it on your own computer.</p>
+  </div>
+  <div class="invoice"></div>
+  <div class="tag"><div class="number">96</div><div class="unit">unit</div><div class="what">added to stock</div></div>
+  <div class="seal"><div class="check">✓</div><div><div class="title">Matches the invoice code</div><div class="sub">Total €114.80, same as the QR code</div></div></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,309 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # Unit and API tests (real PostgreSQL), and the colour contrast check.
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run e2e:install
+      - name: Run the end-to-end tests
+        run: npm run e2e
+      - name: Keep the report when something fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/report
+            e2e/.run/results
+          retention-days: 7
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Only what ships to users: development tools are not part of the installed app.
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker image builds and reads an invoice
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t invoice-to-stock:ci .
+      - name: Start it with a database and check the health endpoint
+        run: |
+          docker network create its-ci
+          docker run -d --name its-db --network its-ci -e POSTGRES_PASSWORD=ci postgres:16-alpine
+          for i in $(seq 1 30); do
+            docker exec its-db pg_isready -U postgres && break
+            sleep 2
+          done
+          docker run -d --name its-app --network its-ci -p 3000:3000 \
+            -e DATABASE_URL=postgres://postgres:ci@its-db:5432/postgres \
+            invoice-to-stock:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:3000/api/health && exit 0
+            sleep 2
+          done
+          docker logs its-app
+          exit 1
+      - name: Read a sample invoice inside the image
+        # The image has its own copy of sharp and the QR decoder (native code for Alpine). This reads the fiscal
+        # code from a picture, which fails if either is missing or built for the wrong system.
+        run: |
+          docker run -d --name its-demo --network its-ci -p 3001:3000 \
+            -e DATABASE_URL=postgres://postgres:ci@its-db:5432/postgres \
+            -e DEMO_MODE=true \
+            invoice-to-stock:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:3001/api/health >/dev/null && break
+            sleep 2
+          done
+          curl -fsS -c jar -X POST -H "Origin: http://localhost:3001" http://localhost:3001/api/demo/start >/dev/null
+          curl -fsS -b jar -H "Origin: http://localhost:3001" -H "Content-Type: image/jpeg" \
+            --data-binary @apps/api/sample-invoices/aurora.jpg http://localhost:3001/api/invoices/scan | tee scan.json
+          grep -q 'A2026/2314' scan.json
+      - name: Show the logs when something failed
+        if: failure()
+        run: |
+          docker logs its-app || true
+          docker logs its-demo || true
+
+  installers:
+    name: Installers and backups (real Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the shell scripts
+        run: shellcheck -s sh install.sh deploy/backup.sh deploy/restore.sh && shellcheck -x deploy/test/installers.sh
+      - name: Check that the PowerShell installer is valid
+        shell: pwsh
+        run: |
+          $tokens = $null; $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/install.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Error "$($_.Extent.StartLineNumber): $($_.Message)" }; exit 1 }
+      - name: Check the compose files
+        env:
+          POSTGRES_PASSWORD: ci
+        run: |
+          docker compose config -q
+          SITE_ADDRESS=stock.example.com docker compose --profile https config -q
+          docker compose --profile tools config -q
+          docker compose -f docker-compose.yml -f docker-compose.build.yml config -q
+      - name: Run both installers against a stand-in Docker
+        run: bash deploy/test/installers.sh
+      - name: Build the image
+        run: docker build -t invoice-to-stock:ci .
+      - name: Install with install.sh, using that image
+        env:
+          ITS_IMAGE: invoice-to-stock:ci
+          ITS_NO_PULL: "1"
+          ITS_DIR: ${{ runner.temp }}/its
+        run: |
+          sh install.sh
+          curl -fsS http://localhost:3000/api/health
+      - name: Back up, change the data, restore
+        working-directory: ${{ runner.temp }}/its
+        run: |
+          sql() { docker compose exec -T db psql -U invoice -d invoice_to_stock -tA -c "$1"; }
+          sql "CREATE TABLE ci_marker (v text); INSERT INTO ci_marker VALUES ('before')"
+          docker compose run --rm -T backup
+          sql "UPDATE ci_marker SET v = 'after'"
+          docker compose stop app
+          docker compose run --rm -T -e FROM=latest restore
+          docker compose start app
+          test "$(sql 'SELECT v FROM ci_marker')" = before
+          ls backups
+          test -f backups/*[0-9]/secret.key
+          test -f backups/*-before-restore/database.sql
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/api/health && break; sleep 2; done
+          curl -fsS http://localhost:3000/api/health
+      - name: Update while it is running (installs again over the top)
+        env:
+          ITS_IMAGE: invoice-to-stock:ci
+          ITS_NO_PULL: "1"
+          ITS_DIR: ${{ runner.temp }}/its
+        run: |
+          sh install.sh | tee update.log
+          grep -q "Saving a backup before updating" update.log
+          curl -fsS http://localhost:3000/api/health
+      - name: HTTPS profile (Caddy with its own local certificate)
+        working-directory: ${{ runner.temp }}/its
+        run: |
+          printf 'SITE_ADDRESS=localhost\nPUBLIC_URL=https://localhost\nTRUST_PROXY=true\nCOMPOSE_PROFILES=https\n' >> .env
+          docker compose up -d
+          for i in $(seq 1 30); do curl -fsSk https://localhost/api/health && break; sleep 2; done
+          curl -fsSk https://localhost/api/health
+          curl -skI https://localhost/api/health | grep -i '^strict-transport-security'
+      - name: Show the logs when something failed
+        if: failure()
+        working-directory: ${{ runner.temp }}/its
+        run: docker compose --profile https logs --tail 80
+
+  publish-build:
+    name: Build image (${{ matrix.platform }})
+    # Only after everything above passed, and only for the main branch and release tags.
+    needs: [test, e2e, audit, docker, installers]
+    if: github.event_name == 'push'
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm # a real ARM machine, so no slow emulation
+    steps:
+      - uses: actions/checkout@v4
+      - name: Name of the image and platform
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          platform=${{ matrix.platform }}
+          echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,scope=${{ env.PLATFORM_PAIR }},mode=max
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+      - name: Keep the digest for the next job
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish image (amd64 and arm64)
+    needs: publish-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Name of the image
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          # "latest" follows the main branch and every release; a release v1.2.3 also gets 1.2.3 and 1.2.
+          flavor: latest=true
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Combine the two platforms into one image
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "${IMAGE}@sha256:%s " *)
+      - name: Show what was published
+        run: docker buildx imagetools inspect "${IMAGE}:${{ steps.meta.outputs.version }}"

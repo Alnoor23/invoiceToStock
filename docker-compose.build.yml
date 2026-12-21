@@ -1,0 +1,6 @@
+# Adds a local build to docker-compose.yml, for running your own changes:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    build: .
+    image: invoice-to-stock:local

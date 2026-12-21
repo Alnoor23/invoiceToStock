@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.vscode/
+.idea/
+/data/
+# Backups made by `docker compose run --rm backup` hold the shop's data
+/backups/
+/apps/api/data/
+
+# End-to-end test output
+/e2e/.run/
+/e2e/report/
+/e2e/test-results/

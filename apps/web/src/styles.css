@@ -1,0 +1,2420 @@
+/*
+ * Design notes
+ * Subject: a small shop's stock book. Vocabulary borrowed from the shop floor: shelf-edge price tags,
+ * shop signage, a paper ledger. The quantity drawn as a shelf tag is the one loud element; everything else
+ * stays quiet (hairline rows, flat surfaces) so the tags carry the eye.
+ * The accent (azulejo cobalt by default, and the owner can change it in Settings) is used only for things you can press.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Light values. They are the fallback for browsers without light-dark() and the source of truth for the light theme. */
+  --paper: #eef1ec;
+  --surface: #ffffff;
+  --ink: #16222b;
+  --muted: #55636b;
+  --line: #cdd4cb;
+  --accent: #1f4e9c;
+  --accent-ink: #ffffff;
+  --accent-wash: #e1eaf6;
+  --yellow: #ffd23f;
+  --yellow-ink: #2a2200;
+  --red: #b3261e;
+  --red-wash: #fbe3e0;
+  --green: #1b6e3c;
+  --green-wash: #e3efe6;
+  --amber: #8a5300;
+  --amber-wash: #fff0d1;
+  --focus: var(--accent);
+
+  --sans: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sign: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Settings > Appearance sets data-theme, data-accent and data-text on <html>. "system" leaves color-scheme alone. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Text size scales everything, because sizes are written in rem. */
+:root[data-text='large'] {
+  font-size: 112.5%;
+}
+
+:root[data-text='larger'] {
+  font-size: 125%;
+}
+
+/*
+ * Colours as (light, dark) pairs. Every pair is checked for contrast by `npm run check:contrast`.
+ * [data-accent] also matches the little colour samples in Settings, so each one shows its own colour.
+ */
+@supports (color: light-dark(#000, #fff)) {
+  :root {
+    --paper: light-dark(#eef1ec, #101a21);
+    --surface: light-dark(#ffffff, #17232c);
+    --ink: light-dark(#16222b, #e8eee9);
+    --muted: light-dark(#55636b, #9fafb7);
+    --line: light-dark(#cdd4cb, #2c3b45);
+    --red: light-dark(#b3261e, #ff8f86);
+    --red-wash: light-dark(#fbe3e0, #3a1d1b);
+    --green: light-dark(#1b6e3c, #6fd09a);
+    --green-wash: light-dark(#e3efe6, #1b2d23);
+    --amber: light-dark(#8a5300, #ffc25a);
+    --amber-wash: light-dark(#fff0d1, #3a2d12);
+  }
+
+  :root,
+  [data-accent='cobalt'] {
+    --accent: light-dark(#1f4e9c, #7fa8e8);
+    --accent-ink: light-dark(#ffffff, #0d1a2b);
+    --accent-wash: light-dark(#e1eaf6, #1d2c42);
+  }
+
+  [data-accent='teal'] {
+    --accent: light-dark(#0b6b66, #5fc9c1);
+    --accent-ink: light-dark(#ffffff, #04201e);
+    --accent-wash: light-dark(#dcefed, #16302e);
+  }
+
+  [data-accent='plum'] {
+    --accent: light-dark(#7b3a8c, #cf9be0);
+    --accent-ink: light-dark(#ffffff, #260f2d);
+    --accent-wash: light-dark(#f0e5f4, #2f2036);
+  }
+
+  [data-accent='rust'] {
+    --accent: light-dark(#a63f17, #f0a37e);
+    --accent-ink: light-dark(#ffffff, #331407);
+    --accent-wash: light-dark(#f7e5dc, #3a251b);
+  }
+
+  [data-accent='slate'] {
+    --accent: light-dark(#3b4a57, #b4c3cf);
+    --accent-ink: light-dark(#ffffff, #14202a);
+    --accent-wash: light-dark(#e3e8ec, #25313a);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--sign);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 2.6rem);
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+h3 {
+  font-size: 1.2rem;
+}
+
+p {
+  margin: 0;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--accent-wash);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+h1:focus,
+main:focus {
+  outline: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.boot {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ---------- Buttons and links ---------- */
+
+.button {
+  font: inherit;
+  font-weight: 700;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Links that look like buttons. */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--accent-wash);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.button-primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.1);
+}
+
+.button-danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--surface);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--red);
+  filter: brightness(1.1);
+}
+
+.button-quiet {
+  border-color: var(--line);
+}
+
+.button-small {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.8rem;
+}
+
+.button-large {
+  min-height: 3.25rem;
+  padding: 0.7rem 1.6rem;
+  font-size: 1.15rem;
+}
+
+.link-button {
+  font: inherit;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.4rem;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link-button:hover:not(:disabled) {
+  text-decoration-thickness: 2px;
+}
+
+.link-danger {
+  color: var(--red);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--accent-wash);
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 20;
+  padding: 0.6rem 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 6px;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* ---------- Top bar ---------- */
+
+.bar {
+  background: var(--surface);
+  border-bottom: 2px solid var(--ink);
+}
+
+.bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 2rem;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.6rem 1rem 0;
+}
+
+.shop {
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 1.6rem;
+  line-height: 1.1;
+  padding-bottom: 0.5rem;
+}
+
+.bar nav {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: -0.5rem;
+  overflow-x: auto;
+}
+
+.bar nav a {
+  padding: 0.7rem 0.9rem 0.6rem;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 4px solid transparent;
+}
+
+.bar nav a:hover {
+  border-bottom-color: var(--line);
+}
+
+.bar nav a[aria-current='page'] {
+  border-bottom-color: var(--accent);
+}
+
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.35rem max(1rem, calc((100% - 62rem) / 2));
+  background: var(--accent-wash);
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---------- Page ---------- */
+
+.page {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.75rem 1rem 4rem;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.summary {
+  margin-top: 0.25rem;
+  color: var(--muted);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 26rem;
+}
+
+input,
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.7rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+
+input:hover,
+select:hover {
+  border-color: var(--muted);
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline-offset: 0;
+  border-color: var(--focus);
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.25rem;
+  min-height: 0;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.chip {
+  font: inherit;
+  font-weight: 700;
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.empty {
+  padding: 2.5rem 0;
+  color: var(--muted);
+  max-width: 34rem;
+}
+
+/* ---------- Tables ---------- */
+
+.table-wrap {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.6rem 0.9rem;
+  text-align: left;
+  vertical-align: middle;
+  border-top: 1px solid var(--line);
+}
+
+.table thead th {
+  border-top: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+
+.table tbody th {
+  font-weight: 400;
+}
+
+.table-compact th,
+.table-compact td {
+  padding: 0.45rem 0.7rem;
+}
+
+.cell-name .name {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cell-name .meta {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+}
+
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.col-tag {
+  width: 7.5rem;
+}
+
+.col-min {
+  width: 7rem;
+}
+
+.col-actions {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.1rem 0.4rem;
+}
+
+.row-archived .name {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1.5px solid var(--muted);
+  border-radius: 3px;
+  color: var(--muted);
+  vertical-align: 0.1em;
+}
+
+.change-in {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.change-out {
+  font-weight: 700;
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  color: var(--muted);
+}
+
+.pager div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* ---------- The shelf tag ---------- */
+
+.tag {
+  --tag-line: var(--ink);
+  display: inline-block;
+  position: relative;
+  min-width: 4.4rem;
+  padding: 0.3rem 0.8rem 0.35rem 1.35rem;
+  background: var(--accent-wash);
+  color: var(--ink);
+  border: 2px solid var(--tag-line);
+  /* Clipped top-right corner, like a price card. */
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  line-height: 1;
+}
+
+.tag::after {
+  /* The clip removes the border along the cut, so draw it back as a diagonal line. */
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--tag-line) calc(50% - 1px),
+    var(--tag-line) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+
+.tag::before {
+  /* The hole a tag is hung from. */
+  content: '';
+  position: absolute;
+  left: 0.45rem;
+  top: 0.5rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1.5px solid var(--tag-line);
+}
+
+.tag-face {
+  display: grid;
+  justify-items: start;
+}
+
+.tag-number {
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-unit,
+.tag-note {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.tag-low {
+  --tag-line: var(--yellow-ink);
+  background: var(--yellow);
+  color: var(--yellow-ink);
+}
+
+.tag-out,
+.tag-negative {
+  --tag-line: var(--red);
+  background: var(--red-wash);
+  color: var(--red);
+}
+
+/* ---------- Dialogs ---------- */
+
+.dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 0;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.3);
+}
+
+.dialog-wide {
+  width: min(44rem, calc(100% - 2rem));
+}
+
+.dialog::backdrop {
+  background: rgb(10 20 28 / 0.55);
+}
+
+.dialog-body {
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.dialog-header h2 {
+  padding-top: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
+.dialog-note {
+  padding: 0.5rem 0.75rem;
+  background: var(--paper);
+  border-radius: 4px;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+/* ---------- Forms ---------- */
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+}
+
+.field-hint {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.field-error {
+  margin-top: 0.3rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.field-invalid input,
+.field-invalid select {
+  border-color: var(--red);
+}
+
+.form-error {
+  padding: 0.6rem 0.8rem;
+  font-weight: 700;
+  color: var(--red);
+  background: var(--red-wash);
+  border-left: 5px solid var(--red);
+  border-radius: 3px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.segmented label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.segmented label:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Account ---------- */
+
+.facts {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+}
+
+.facts dt {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.panel {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 28rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  justify-items: start;
+}
+
+.panel.form {
+  justify-items: stretch;
+}
+
+/* ---------- Settings ---------- */
+
+.settings {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 42rem;
+}
+
+.settings .panel {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+.settings .field,
+.settings .form {
+  width: 100%;
+}
+
+.form-inset {
+  padding-top: 0.25rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.note {
+  padding: 0.6rem 0.8rem;
+  background: var(--accent-wash);
+  border-left: 5px solid var(--accent);
+  border-radius: 3px;
+}
+
+.fine-print {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.segmented-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatches legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.swatches label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.swatches label:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+
+.swatches label:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.swatch {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--muted);
+}
+
+.settings .segmented {
+  width: 100%;
+}
+
+.test-area {
+  display: grid;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.test-result {
+  padding: 0.6rem 0.8rem;
+  color: var(--ink);
+  background: var(--tone-wash);
+  border-left: 5px solid var(--tone);
+  border-radius: 3px;
+}
+
+.test-result strong {
+  color: var(--tone);
+}
+
+.test-ok {
+  --tone: var(--green);
+  --tone-wash: var(--green-wash);
+}
+
+.test-warn {
+  --tone: var(--amber);
+  --tone-wash: var(--amber-wash);
+}
+
+.test-bad {
+  --tone: var(--red);
+  --tone-wash: var(--red-wash);
+}
+
+.faq {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.faq details,
+.more {
+  width: 100%;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+
+.faq summary,
+.more summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.faq details[open] > summary,
+.more[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.answer {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem 0.8rem 0.9rem;
+}
+
+.answer h3 {
+  margin-top: 0.4rem;
+}
+
+.answer ol,
+.answer ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.downloads {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.downloads li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.downloads .button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.phone {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  width: 100%;
+}
+
+.phone-text {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.qr {
+  width: 11rem;
+  height: 11rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.address {
+  font-size: 1.05rem;
+}
+
+@media (max-width: 34rem) {
+  .phone {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .segmented-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Sign-in and landing ---------- */
+
+.auth,
+.landing {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 3rem 1rem 4rem;
+}
+
+.landing {
+  max-width: 40rem;
+}
+
+.wordmark {
+  margin-bottom: 1.5rem;
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+}
+
+.lead {
+  margin: 0.75rem 0 1.75rem;
+  font-size: 1.1rem;
+  max-width: 34rem;
+}
+
+.auth .form {
+  margin-top: 1.5rem;
+}
+
+.landing-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 2rem;
+  margin: 0 0 2.5rem;
+}
+
+.landing-tags figure {
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.landing-tags figcaption {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.landing-tags .tag-number {
+  font-size: 3rem;
+}
+
+.landing-tags .tag {
+  min-width: 6.5rem;
+  padding-left: 1.7rem;
+}
+
+.landing-tags .tag::before {
+  top: 0.65rem;
+}
+
+.landing-action {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  max-width: 30rem;
+}
+
+/* ---------- Toasts ---------- */
+
+/*
+ * Bottom-right, colour-coded. Colour is never the only signal: every toast has its own icon shape and a
+ * hidden "Success:" / "Error:" prefix for screen readers. Margins (not gaps) space the cards so the two
+ * always-present live regions take no room while empty.
+ */
+.toasts {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--toast-offset, 0px));
+  z-index: 30;
+  width: min(25rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.toast {
+  --tone: var(--accent);
+  --tone-wash: var(--accent-wash);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem 0.4rem 0.75rem 0.85rem;
+  background: var(--tone-wash);
+  color: var(--ink);
+  border: 1px solid var(--tone);
+  border-left-width: 6px;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  pointer-events: auto;
+}
+
+.toast-success {
+  --tone: var(--green);
+  --tone-wash: var(--green-wash);
+}
+
+.toast-error {
+  --tone: var(--red);
+  --tone-wash: var(--red-wash);
+}
+
+.toast-warning {
+  --tone: var(--amber);
+  --tone-wash: var(--amber-wash);
+}
+
+.toast-icon {
+  margin-top: 0.1rem;
+  color: var(--tone);
+}
+
+.toast p {
+  padding-top: 0.1rem;
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  background: rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast-in 0.18s ease-out;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+}
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 50rem) {
+  .hide-small {
+    display: none;
+  }
+
+  .table th,
+  .table td {
+    padding: 0.55rem 0.6rem;
+  }
+
+  .col-tag {
+    width: auto;
+  }
+
+  .row-actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .segmented {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button,
+  .chip,
+  .bar nav a {
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+}
+
+/*
+ * On a phone a table row becomes a small block: name and tag on the first line, actions beneath.
+ * The ARIA roles on the markup keep it a table for screen readers even though the display changes.
+ */
+@media (max-width: 50rem) {
+  .table-stack,
+  .table-stack tbody {
+    display: block;
+  }
+
+  .table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-stack tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    padding: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .table-stack tr:first-child {
+    border-top: 0;
+  }
+
+  .table-stack th,
+  .table-stack td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .table-stack .hide-small {
+    display: none;
+  }
+
+  .table-stack .col-actions {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .table-stack .row-actions {
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    gap: 0.25rem 0.75rem;
+  }
+
+  .table-stack .row-actions .button {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- Scan hub ---------- */
+
+.page-wide {
+  max-width: 84rem;
+}
+
+/* On the review screen the top bar widens with the page, so the shop name lines up with the content. */
+body:has(.page-wide) .bar-inner,
+body:has(.page-wide) .demo-banner {
+  max-width: 84rem;
+}
+
+body:has(.page-wide) .demo-banner {
+  max-width: none;
+  padding-inline: max(1rem, calc((100% - 82rem) / 2));
+}
+
+.capture {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem 2.5rem;
+  align-items: start;
+  margin-bottom: 1.5rem;
+}
+
+.capture-main .lead {
+  margin-top: 0;
+}
+
+.capture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem 0 0.25rem;
+}
+
+.capture-actions .button {
+  flex: 1 1 11rem;
+  max-width: 16rem;
+}
+
+.capture-or {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+
+/* The three steps are a real sequence, so they are numbered. */
+.how {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem 1.25rem 1rem 2.4rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+}
+
+.how li::marker {
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 1.3rem;
+  color: var(--accent);
+}
+
+/* While the AI reads a picture the page shows a moving rule under the words. It stays empty (and silent) otherwise. */
+.busy {
+  margin: 0;
+  color: var(--muted);
+}
+
+.busy:not(:empty) {
+  margin-top: 0.75rem;
+  padding: 0.6rem 0 0.7rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: linear-gradient(90deg, var(--accent) 0 30%, transparent 30%) bottom / 100% 4px no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .busy:not(:empty) {
+    background: linear-gradient(90deg, transparent, var(--accent), transparent) bottom / 40% 4px no-repeat;
+    animation: busy-slide 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes busy-slide {
+  from {
+    background-position: -40% 100%;
+  }
+
+  to {
+    background-position: 140% 100%;
+  }
+}
+
+.subhead {
+  margin: 1.75rem 0 0.5rem;
+}
+
+.invoice-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+
+.invoice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding-right: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.invoice-row:first-child {
+  border-top: 0;
+}
+
+.invoice-link {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.invoice-link:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.invoice-link .name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.invoice-link .meta {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.invoice-side {
+  display: grid;
+  justify-items: end;
+  gap: 0.1rem;
+}
+
+.amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A word with a symbol before it: the meaning is in the words, the colour only backs them up. */
+.mark {
+  display: inline-block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.mark::before {
+  display: inline-block;
+  width: 1.1em;
+  content: '•';
+}
+
+.mark-ok {
+  color: var(--green);
+}
+
+.mark-ok::before {
+  content: '✓';
+}
+
+.mark-warn {
+  color: var(--amber);
+}
+
+.mark-warn::before {
+  content: '!';
+}
+
+.mark-bad {
+  color: var(--red);
+}
+
+.mark-bad::before {
+  content: '✕';
+}
+
+/* ---------- Live QR scanner ---------- */
+
+.viewfinder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #0b1217;
+  border-radius: 6px;
+}
+
+.viewfinder video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.viewfinder[data-phase='problem'] video {
+  display: none;
+}
+
+.viewfinder-frame {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid var(--yellow);
+  border-radius: 10px;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.viewfinder-status {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 700;
+}
+
+/* ---------- Choosing a product ---------- */
+
+.pick-list {
+  display: grid;
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+
+.pick-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.pick {
+  display: grid;
+  width: 100%;
+  gap: 0.1rem;
+  padding: 0.6rem 0.8rem;
+  min-height: 2.75rem;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: var(--surface);
+  border: 0;
+  cursor: pointer;
+}
+
+.pick:hover {
+  background: var(--accent-wash);
+}
+
+.pick[aria-current='true'] {
+  background: var(--accent-wash);
+  box-shadow: inset 5px 0 0 var(--accent);
+}
+
+.pick .name {
+  font-weight: 700;
+}
+
+.pick .meta {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.dialog-actions-split {
+  justify-content: space-between;
+}
+
+/* ---------- Review screen ---------- */
+
+.crumb {
+  margin: 0 0 0.5rem;
+}
+
+.crumb a {
+  display: inline-block;
+  padding: 0.4rem 0;
+  color: var(--accent);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+.save-state {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.save-error,
+.save-invalid {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 1.5rem 2rem;
+  align-items: start;
+}
+
+/* The paper stays in view while the lines scroll past it. */
+.review-desk {
+  position: sticky;
+  top: 0.75rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.review-ledger {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.review-ledger .subhead {
+  margin: 0.5rem 0 0;
+}
+
+.review-ledger .subhead + .fine-print {
+  margin: -0.6rem 0 0;
+}
+
+.desk {
+  margin: 0;
+}
+
+.desk-frame {
+  max-height: calc(100vh - 11rem);
+  overflow: auto;
+  background: #0b1217;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+
+.desk-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.desk-zoomed img {
+  width: 220%;
+  max-width: none;
+}
+
+.desk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-top: 0.4rem;
+}
+
+.desk-pages {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.desk-pages .chip {
+  min-height: 2.5rem;
+  padding-block: 0.2rem;
+}
+
+.desk-empty {
+  padding: 2rem 1.25rem;
+  text-align: center;
+  background: var(--surface);
+  border: 2px dashed var(--line);
+  border-radius: 6px;
+}
+
+.desk-empty p {
+  margin: 0 0 0.4rem;
+}
+
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/*
+ * The seal answers "can I trust these lines?". It is the one loud element on this screen:
+ * a stamped box in the colour of the answer, with the answer in the signage typeface.
+ */
+.check-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.seal {
+  --seal: var(--muted);
+  --seal-wash: var(--surface);
+  position: relative;
+  padding: 0.9rem 1.1rem 1rem 4.2rem;
+  color: var(--ink);
+  background: var(--seal-wash);
+  border: 3px solid var(--seal);
+  border-radius: 8px;
+  outline: 2px solid var(--seal);
+  outline-offset: 3px;
+}
+
+.seal::before {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.9rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-family: var(--sign);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--seal);
+  border: 3px solid var(--seal);
+  border-radius: 50%;
+  content: '–';
+}
+
+.seal p {
+  margin: 0.2rem 0 0;
+}
+
+.seal ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.seal .seal-title {
+  margin: 0;
+  font-family: var(--sign);
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--seal);
+}
+
+.seal-ok {
+  --seal: var(--green);
+  --seal-wash: var(--green-wash);
+}
+
+.seal-ok::before {
+  content: '✓';
+}
+
+.seal-warn {
+  --seal: var(--amber);
+  --seal-wash: var(--amber-wash);
+}
+
+.seal-warn::before {
+  content: '!';
+}
+
+.issues {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.issue-group {
+  padding: 0.6rem 0.9rem 0.7rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-left-width: 6px;
+  border-radius: 4px;
+}
+
+.issue-group h3 {
+  margin-bottom: 0.2rem;
+  font-size: 1.15rem;
+}
+
+.issue-group ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.issue-group li + li {
+  margin-top: 0.25rem;
+}
+
+.issue-error {
+  border-left-color: var(--red);
+}
+
+.issue-warning {
+  border-left-color: var(--amber);
+}
+
+.issue-info {
+  border-left-color: var(--muted);
+}
+
+.header-form {
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+}
+
+.header-form legend {
+  padding: 0 0.4rem;
+  font-family: var(--sign);
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.header-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.header-grid > :first-child {
+  grid-column: span 2;
+}
+
+/* ---------- Invoice lines ---------- */
+
+.lines {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.8rem 1rem 0.6rem;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  scroll-margin-block: 6rem;
+}
+
+.line:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.line-skipped {
+  border-style: dashed;
+  border-color: var(--muted);
+}
+
+.line-skipped .line-numbers,
+.line-skipped .cell-wide input {
+  opacity: 0.6;
+}
+
+.line-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 0.75rem;
+}
+
+/* The line number is drawn like the number on a shelf tag. */
+.line-no {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-family: var(--sign);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--yellow-ink);
+  background: var(--yellow);
+  border-radius: 4px;
+}
+
+.line-product {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.35rem 0.6rem;
+  background: var(--paper);
+  border-radius: 4px;
+}
+
+.line-product .product-name {
+  flex: 1 1 8rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  /* A name that has to wrap splits evenly ("Sumo de laranja / 1 L"), not with the unit alone on the second line. */
+  text-wrap: balance;
+}
+
+.line-product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.line-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.6rem 0.75rem;
+}
+
+.cell label {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.cell-wide {
+  min-width: 0;
+}
+
+.cell-invalid input,
+.cell-invalid select {
+  border-color: var(--red);
+}
+
+.line-more summary {
+  min-height: 2.5rem;
+  padding-top: 0.4rem;
+  font-weight: 700;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.line-more[open] .line-numbers {
+  margin-top: 0.4rem;
+}
+
+.line-issue {
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.95rem;
+  background: var(--paper);
+  border-left: 5px solid var(--muted);
+  border-radius: 3px;
+}
+
+.line-issue-warning {
+  background: var(--amber-wash);
+  border-left-color: var(--amber);
+}
+
+.line-issue-error {
+  background: var(--red-wash);
+  border-left-color: var(--red);
+}
+
+.line-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding-top: 0.2rem;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Action bar ---------- */
+
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin: 1.5rem -1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-top: 2px solid var(--ink);
+}
+
+.action-summary {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.action-summary p {
+  margin: 0;
+}
+
+.action-reason {
+  font-size: 0.95rem;
+  color: var(--red);
+  font-weight: 700;
+}
+
+.accept-box {
+  align-items: flex-start;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface);
+  border: 2px solid var(--amber);
+  border-radius: 4px;
+}
+
+.accept-box input {
+  flex: none;
+  margin-top: 0.2rem;
+}
+
+.action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* ---------- Posted invoice ---------- */
+
+.posted-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+
+.posted-lines li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.posted-lines li:first-child {
+  border-top: 0;
+}
+
+.posted-lines .name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.posted-lines .meta {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+/* ---------- Review and scan on small screens ---------- */
+
+@media (max-width: 62rem) {
+  .capture,
+  .review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .review-desk {
+    position: static;
+  }
+
+  .desk-frame {
+    max-height: 50vh;
+  }
+}
+
+@media (max-width: 34rem) {
+  .capture-actions .button {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .header-grid > :first-child {
+    grid-column: auto;
+  }
+
+  .invoice-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .invoice-row > :nth-child(3) {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin: 0 0 0.4rem 0.6rem;
+  }
+
+  .line {
+    padding-inline: 0.7rem;
+  }
+
+  /* The note, the product and its buttons each get a line, instead of squeezing side by side. */
+  .line-product {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .line-product-actions {
+    margin-left: 0;
+  }
+
+  /* The picture is cropped here so the check result is on the first screen; Zoom in and Open full size show all of it. */
+  .action-reason {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .bar nav {
+    gap: 0;
+  }
+
+  .bar nav a {
+    padding-inline: 0.4rem;
+  }
+
+  .desk-frame {
+    max-height: 11rem;
+  }
+
+  .action-buttons {
+    width: 100%;
+  }
+
+  .action-buttons .button-primary {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- Demo sample invoices ---------- */
+
+.samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sample {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+
+/* Only the top of each invoice shows, which is enough to recognise it; the whole picture opens with the invoice. */
+.sample img {
+  display: block;
+  width: 100%;
+  height: 12rem;
+  object-fit: cover;
+  object-position: top;
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+
+.sample-body {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  padding: 0.8rem 1rem 1rem;
+}
+
+.sample-body h3 {
+  margin: 0;
+}
+
+.sample-body p {
+  margin: 0;
+}
+
+.sample-from {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.sample-try {
+  font-size: 0.95rem;
+}
+
+.sample-body .button {
+  justify-self: start;
+  margin-top: 0.3rem;
+}
+
+/* ---------- Insights ---------- */
+
+.digest {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--accent-wash);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+
+.digest .subhead {
+  margin: 0;
+}
+
+.digest-text {
+  max-width: 44rem;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.digest .fine-print,
+.digest .form-error {
+  margin: 0;
+}
+
+.insight {
+  margin-top: 2rem;
+}
+
+.subhead .count {
+  display: inline-block;
+  min-width: 1.6rem;
+  margin-left: 0.35rem;
+  padding: 0 0.4rem;
+  font-family: var(--sign);
+  font-size: 1.1rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--surface);
+  background: var(--ink);
+  border-radius: 999px;
+  vertical-align: 0.1em;
+}
+
+.insight .fine-print {
+  margin: 0.25rem 0 0;
+}
+
+.insight-group {
+  margin-top: 1rem;
+}
+
+.group-title {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.insight-list {
+  display: grid;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+
+.insight-group .insight-list {
+  margin-top: 0;
+}
+
+.insight-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.8rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.insight-row:first-child {
+  border-top: 0;
+}
+
+.insight-row-two {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.insight-main p,
+.insight-action {
+  margin: 0;
+}
+
+.insight-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.insight-meta {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.insight-action {
+  text-align: right;
+}
+
+.insight-order {
+  display: grid;
+  justify-items: end;
+  gap: 0.1rem;
+}
+
+.order-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* The amount to order is the number a shopkeeper takes to the phone, so it is the big one. */
+.order-amount {
+  font-family: var(--sign);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-unit {
+  font-weight: 700;
+}
+
+/* Every state has words as well as colour. */
+.when {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+}
+
+.when-expired {
+  color: var(--red);
+  background: var(--red-wash);
+  border-color: var(--red);
+}
+
+.when-soon {
+  color: var(--amber);
+  background: var(--amber-wash);
+  border-color: var(--amber);
+}
+
+.attention {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--amber-wash);
+  border: 2px solid var(--amber);
+  border-radius: 6px;
+}
+
+.attention span {
+  font-weight: 700;
+}
+
+@media (max-width: 34rem) {
+  .insight-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .insight-row .insight-action {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .insight-order {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 0.5rem;
+  }
+
+  .insight-row-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .insight-row-two .insight-action {
+    grid-column: auto;
+  }
+}
+
+.attention a {
+  color: var(--ink);
+}

@@ -1,0 +1,132 @@
+# Invoice to Stock: the app and its database, ready to run.
+#
+#   cp .env.example .env      # then set POSTGRES_PASSWORD (the one-line installer does all of this for you)
+#   docker compose up -d
+#
+# Open http://localhost:3000 and follow the first-run setup (the code is in `docker compose logs app`).
+# Everyday commands, HTTPS, backups and updates are explained in docs/self-hosting.md.
+#
+# Building from source instead of using the published image:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+
+name: invoice-to-stock
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: invoice
+      POSTGRES_DB: invoice_to_stock
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your .env file (see .env.example)}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoice -d invoice_to_stock"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No ports are published: only the other containers can reach the database.
+
+  app:
+    image: ${APP_IMAGE:-ghcr.io/YOUR_USERNAME/invoice-to-stock:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://invoice:${POSTGRES_PASSWORD}@db:5432/invoice_to_stock
+      PORT: "3000"
+      DEMO_MODE: ${DEMO_MODE:-false}
+      COUNTRY_PACK: ${COUNTRY_PACK:-pt}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      BASE_PATH: ${BASE_PATH:-}
+      SESSION_TTL_DAYS: ${SESSION_TTL_DAYS:-30}
+      LOGIN_RATE_LIMIT_PER_MINUTE: ${LOGIN_RATE_LIMIT_PER_MINUTE:-10}
+      DEMO_TTL_MINUTES: ${DEMO_TTL_MINUTES:-120}
+      DEMO_MAX_WORKSPACES: ${DEMO_MAX_WORKSPACES:-200}
+      DEMO_STARTS_PER_HOUR: ${DEMO_STARTS_PER_HOUR:-5}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      AI_RATE_LIMIT_PER_MINUTE: ${AI_RATE_LIMIT_PER_MINUTE:-10}
+      DATA_DIR: /data
+      APP_SECRET: ${APP_SECRET:-}
+      LAN_URL: ${LAN_URL:-}
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+    volumes:
+      # Holds secret.key, which protects API keys saved in Settings. The backup command saves it with the database.
+      - app-data:/data
+    ports:
+      # Private to this computer by default. Set BIND_ADDRESS=0.0.0.0 to let phones and other computers on the same
+      # network connect (the installer's --lan option does this), or use the https profile below for the internet.
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:3000"
+
+  # Automatic HTTPS for a public address. Only starts with the "https" profile:
+  #   COMPOSE_PROFILES=https and SITE_ADDRESS=stock.example.com in .env, then `docker compose up -d`.
+  caddy:
+    profiles: ["https"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      # Without a real name here Caddy only answers on https://localhost.
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates live here. Keep this volume, or Caddy asks for new ones on every start.
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # One-off jobs, started by hand:
+  #   docker compose run --rm backup
+  #   docker compose stop app && docker compose run --rm -e FROM=latest restore && docker compose start app
+  backup:
+    profiles: ["tools"]
+    image: postgres:16-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &tools-environment
+      PGHOST: db
+      PGUSER: invoice
+      PGDATABASE: invoice_to_stock
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      HOST_UID: ${HOST_UID:-0}
+      HOST_GID: ${HOST_GID:-0}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - app-data:/data:ro
+      - ./backups:/backups
+      - ./deploy/backup.sh:/deploy/backup.sh:ro
+    entrypoint: ["sh", "/deploy/backup.sh"]
+
+  restore:
+    profiles: ["tools"]
+    image: postgres:16-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *tools-environment
+    volumes:
+      - app-data:/data
+      - ./backups:/backups
+      - ./deploy/backup.sh:/deploy/backup.sh:ro
+      - ./deploy/restore.sh:/deploy/restore.sh:ro
+    entrypoint: ["sh", "/deploy/restore.sh"]
+
+volumes:
+  db-data:
+  app-data:
+  caddy-data:
+  caddy-config:

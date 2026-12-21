@@ -1,0 +1,44 @@
+# Deploys Invoice to Stock on Render (https://render.com): the app from this repository's Dockerfile plus a managed
+# PostgreSQL database. In Render choose New > Blueprint and select your copy of this repository.
+#
+# Free instances sleep when idle (the first visit afterwards is slow) and Render's free database is time-limited, so
+# this suits a trial or a demo. For a real shop, raise both plans or use the one-line installer on your own computer.
+# After the first deploy, open the service's Logs: the first-run setup code is printed there.
+services:
+  - type: web
+    name: invoice-to-stock
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: invoice-to-stock-db
+          property: connectionString
+      # The address people type, which Render provides. It makes cookies secure and tells the app which site is its own.
+      - key: PUBLIC_URL
+        fromService:
+          type: web
+          name: invoice-to-stock
+          envVarKey: RENDER_EXTERNAL_URL
+      # Render sits in front of the app, so visitors' real addresses arrive in a header.
+      - key: TRUST_PROXY
+        value: "true"
+      # Protects API keys saved in Settings. Free instances have no disk to keep a key file on, so a generated
+      # secret (created once, kept by Render) is used instead.
+      - key: APP_SECRET
+        generateValue: true
+      # Set to "true" for a public demo: every visitor gets a disposable sandbox and nobody signs in.
+      - key: DEMO_MODE
+        value: "false"
+
+databases:
+  - name: invoice-to-stock-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
+    # Only the app can reach it, over Render's private network.
+    ipAllowList: []

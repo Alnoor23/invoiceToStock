@@ -1,0 +1,8 @@
+# Used by the "https" profile in docker-compose.yml. Caddy gets and renews the certificate by itself, which needs:
+#   - SITE_ADDRESS in .env to be a name that points at this computer (stock.example.com)
+#   - ports 80 and 443 to reach it from the internet
+# The app adds its own security headers (including HSTS once PUBLIC_URL starts with https), so none are set here.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

@@ -1,0 +1,34 @@
+{
+  "name": "invoice-to-stock",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Open-source tool that turns supplier invoices into verified stock updates for small shops.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @invoice-to-stock/api\" \"npm run dev -w @invoice-to-stock/web\"",
+    "build": "npm run build -w @invoice-to-stock/web && npm run build -w @invoice-to-stock/api",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate": "npm run migrate -w @invoice-to-stock/api",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "e2e:install": "playwright install --with-deps chromium",
+    "media": "node scripts/readme-media/capture.mjs all && node scripts/readme-media/brand.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "1.66",
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

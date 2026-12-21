@@ -1,0 +1,94 @@
+/* The banner and the social preview are drawn with the app's own fonts and colours, so they look like the product. */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url('../../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 400; src: url('../../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-weight: 700; src: url('../../node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --paper: #eef1ec;
+  --surface: #ffffff;
+  --ink: #16222b;
+  --muted: #3d4a52;
+  --line: #cdd4cb;
+  --accent: #1f4e9c;
+  --yellow: #ffd23f;
+  --yellow-ink: #2a2200;
+  --green: #1b6e3c;
+  --green-wash: #e3efe6;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { background: var(--paper); }
+body { font-family: 'Atkinson Hyperlegible', system-ui, sans-serif; color: var(--ink); overflow: hidden; }
+
+.canvas { position: relative; overflow: hidden; background: var(--paper); }
+
+.brand { display: flex; align-items: center; gap: 22px; }
+.brand svg { flex: none; }
+.wordmark { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; line-height: 0.9; letter-spacing: -0.005em; }
+.lede { color: var(--muted); line-height: 1.38; }
+.note { color: var(--accent); font-weight: 700; }
+
+.invoice {
+  position: absolute;
+  background: #fff url('../../apps/api/sample-invoices/atlantico.jpg') top center / 100% auto no-repeat;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(22, 34, 43, 0.08), 0 22px 44px rgba(22, 34, 43, 0.2);
+}
+
+/* The shelf-edge price tag from the stock list, drawn larger. */
+.tag {
+  position: absolute;
+  background: var(--yellow);
+  color: var(--yellow-ink);
+  border: 3px solid var(--ink);
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+  line-height: 1;
+}
+.tag::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 26px;
+  height: 26px;
+  background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--ink) calc(50% - 1.5px), var(--ink) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+}
+.tag::before {
+  content: '';
+  position: absolute;
+  left: 18px;
+  top: 18px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+}
+.tag .number { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tag .unit { font-weight: 700; }
+
+.seal {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--green-wash);
+  border: 4px solid var(--green);
+  outline: 3px solid var(--green);
+  outline-offset: 4px;
+  border-radius: 10px;
+  color: var(--ink);
+}
+.seal .check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 4px solid var(--green);
+  border-radius: 50%;
+  color: var(--green);
+  font-family: 'Barlow Condensed', sans-serif;
+  font-weight: 700;
+  line-height: 1;
+}
+.seal .title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; color: var(--green); line-height: 1; }
