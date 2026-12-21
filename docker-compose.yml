@@ -29,7 +29,7 @@ services:
     # No ports are published: only the other containers can reach the database.
 
   app:
-    image: ${APP_IMAGE:-ghcr.io/YOUR_USERNAME/invoice-to-stock:latest}
+    image: ${APP_IMAGE:-ghcr.io/alnoor23/invoicetostock:latest}
     restart: unless-stopped
     depends_on:
       db:

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Invoice to Stock: installer for Linux and macOS. It needs Docker (with Compose) and nothing else.
 #
-#   curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.sh | sh
 #
 # Add options after "sh -s --", for example:
 #   curl -fsSL .../install.sh | sh -s -- --lan                       phones on the same wifi can connect
@@ -23,7 +23,7 @@
 main() {
   set -eu
 
-  repo=${ITS_REPO:-YOUR_USERNAME/invoice-to-stock}
+  repo=${ITS_REPO:-Alnoor23/invoiceToStock}
   ref=${ITS_REF:-main}
   image=${ITS_IMAGE:-}
   dir=${ITS_DIR:-$HOME/invoice-to-stock}
@@ -54,7 +54,7 @@ main() {
     cat <<'USAGE'
 Invoice to Stock installer (Linux and macOS). Needs Docker with Compose.
 
-  curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.sh | sh
   curl -fsSL .../install.sh | sh -s -- --lan
 
 Options:

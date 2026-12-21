@@ -33,13 +33,13 @@ Then paste one line into a terminal.
 **Windows** (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.ps1 | iex
 ```
 
 **Mac and Linux**:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.sh | sh
 ```
 
 It takes a minute or two. At the end it prints the address to open (`http://localhost:3000`) and a **setup code**, which the
@@ -61,13 +61,13 @@ The `curl | sh` style needs trust in the source; if you would rather not, downlo
 Add them after the command. On Mac and Linux, put `sh -s --` before them:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.sh | sh -s -- --lan --port 8080
+curl -fsSL https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.sh | sh -s -- --lan --port 8080
 ```
 
 On Windows, save the script first, or run it as a script block:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.ps1))) -Lan -Port 8080
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.ps1))) -Lan -Port 8080
 ```
 
 | Mac and Linux | Windows | What it does |
@@ -119,7 +119,7 @@ Use this to reach the app from anywhere, with every phone feature (including the
 - ports **80 and 443** reachable from the internet (open them on your router or firewall).
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.sh | sh -s -- --domain stock.example.com
+curl -fsSL https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.sh | sh -s -- --domain stock.example.com
 ```
 
 The installer adds [Caddy](https://caddyserver.com), a web server that gets a free certificate from Let's Encrypt and
@@ -132,7 +132,7 @@ and that ports 80 and 443 are open (`docker compose logs caddy` explains what Ca
 The installer only sets up the files below. You can do the same yourself:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/invoice-to-stock.git
+git clone https://github.com/Alnoor23/invoiceToStock.git
 cd invoice-to-stock
 cp .env.example .env              # then set POSTGRES_PASSWORD (for example: openssl rand -hex 24)
 docker compose up -d
@@ -155,7 +155,7 @@ To build the image from source instead of downloading it:
 Requirements: Node.js 22 or newer and a PostgreSQL 13+ server with an empty database.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/invoice-to-stock.git
+git clone https://github.com/Alnoor23/invoiceToStock.git
 cd invoice-to-stock
 npm ci
 npm run build
@@ -237,7 +237,7 @@ idle and its free database is time-limited, so check [their current limits](http
 relying on it; the paid plans remove both limits. Set `DEMO_MODE` to `true` in the service's environment for a public demo.
 
 **Any server that runs Docker** (a VPS, a home server, a NAS): use the one-line installer there, with `--domain` for HTTPS.
-Or run the published image yourself: `ghcr.io/YOUR_USERNAME/invoice-to-stock` is built for both Intel/AMD (`amd64`)
+Or run the published image yourself: `ghcr.io/alnoor23/invoicetostock` is built for both Intel/AMD (`amd64`)
 and ARM (`arm64`, which includes Raspberry Pi 4 and 5 and Apple Silicon). Tags: `latest`, and a version number such as
 `1.0.0` for each release.
 
@@ -271,7 +271,7 @@ and prints all problems at once.
 | `POSTGRES_PASSWORD` | none | Docker Compose only: password of the bundled database (required) |
 | `PORT` / `HOST` | `3000` / `0.0.0.0` | Where the server listens inside its environment |
 | `BIND_ADDRESS` / `APP_PORT` | `127.0.0.1` / `3000` | Docker Compose only: address and port published on the host |
-| `APP_IMAGE` | `ghcr.io/YOUR_USERNAME/invoice-to-stock:latest` | Docker Compose only: which published image to run (the installer sets it) |
+| `APP_IMAGE` | `ghcr.io/alnoor23/invoicetostock:latest` | Docker Compose only: which published image to run (the installer sets it) |
 | `SITE_ADDRESS` | none | Docker Compose only: the name Caddy serves with HTTPS, with `COMPOSE_PROFILES=https` |
 | `COMPOSE_PROFILES` | none | Docker Compose only: `https` turns on Caddy |
 | `BACKUP_KEEP` | `14` | Docker Compose only: how many dated backup folders to keep (0 keeps all) |

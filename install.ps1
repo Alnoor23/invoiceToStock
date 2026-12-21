@@ -1,9 +1,9 @@
 # Invoice to Stock: installer for Windows 10 and 11. It needs Docker Desktop and nothing else.
 #
-#   irm https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.ps1 | iex
 #
 # To pass options, save the script first, or use the form below:
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.ps1))) -Lan
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.ps1))) -Lan
 #   .\install.ps1 -Domain stock.example.com
 #
 # Options:
@@ -61,7 +61,7 @@ function Install-InvoiceToStock {
 
     try {
         # ---- Options ---------------------------------------------------------------------------------------------
-        $repo = if ($env:ITS_REPO) { $env:ITS_REPO } else { 'YOUR_USERNAME/invoice-to-stock' }
+        $repo = if ($env:ITS_REPO) { $env:ITS_REPO } else { 'Alnoor23/invoiceToStock' }
         $ref = if ($env:ITS_REF) { $env:ITS_REF } else { 'main' }
         $image = $env:ITS_IMAGE
         $dir = if ($env:ITS_DIR) { $env:ITS_DIR } else { Join-Path $HOME 'invoice-to-stock' }
@@ -318,8 +318,8 @@ function Show-Help {
     Write-Host @'
 Invoice to Stock installer (Windows). Needs Docker Desktop.
 
-  irm https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.ps1 | iex
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.ps1))) -Lan
+  irm https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.ps1 | iex
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.ps1))) -Lan
 
 Options:
   -Lan              let phones and other computers on the same network connect (plain http; trusted networks only)

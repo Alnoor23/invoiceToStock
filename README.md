@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/YOUR_USERNAME/invoice-to-stock/actions/workflows/ci.yml"><img src="https://github.com/YOUR_USERNAME/invoice-to-stock/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/Alnoor23/invoiceToStock/actions/workflows/ci.yml"><img src="https://github.com/Alnoor23/invoiceToStock/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1f4e9c" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/node-22%2B-1b6e3c" alt="Node 22 or newer">
   <img src="https://img.shields.io/badge/TypeScript-everywhere-1f4e9c" alt="TypeScript">
@@ -119,13 +119,13 @@ flowchart LR
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.ps1 | iex
 ```
 
 Mac and Linux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/invoice-to-stock/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Alnoor23/invoiceToStock/main/install.sh | sh
 ```
 
 It takes a minute or two, then prints an address (`http://localhost:3000`) and a one-time **setup code** that the first page asks for.
